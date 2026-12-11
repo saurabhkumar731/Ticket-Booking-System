@@ -60,15 +60,36 @@ npm.cmd test
 
 The browser test uses installed Microsoft Edge. Alternatively, install Playwright Chromium with `npx playwright install chromium` and leave BROWSER_CHANNEL unset. The test starts its own API and frontend on ports 8018 and 5178 and uses a temporary SQLite file.
 
-The [backend test report](docs/test-report.xml) records 11 passing cases. The browser journey passed in Edge and captured these screens. The production frontend build also passed.
+The [backend test report](docs/test-report.xml) records 12 passing cases. The browser journey passed in Edge and captured these screens. The production frontend build also passed.
 
 ![Upcoming events and ticket selection](docs/events.png)
 ![Confirmed reservation in My bookings](docs/bookings.png)
 
 ## My AI Usage
 
-OpenAI Codex assisted with the schema, FastAPI routes, React components, tests, local troubleshooting and documentation. The registration test ran against an empty route before implementation. Later commits added failing authentication, catalog, concurrent booking and browser tests before the corresponding features. Each assisted commit credits Codex.
+OpenAI Codex assisted with the schema, FastAPI routes, React components, tests, local troubleshooting and documentation. The registration test ran against an empty route before implementation. Later commits added failing authentication, catalog, concurrent booking and browser tests before the corresponding features. Codex also added the optional Atlas credential store and tested the login migration with a simulated collection. Each assisted commit credits Codex.
 
 The browser test caught a real integration issue that the API tests and frontend build missed. The Vite proxy intercepted a frontend module whose name began with the API prefix. Renaming the module let the browser load the app. The concurrency tests likewise use independent requests and database connections so the result depends on the transaction behavior. Review the commit history with `git log --oneline --reverse` and rerun these tests when preparing to discuss the implementation.
 
 The public conversation is preserved in `prompts/`. Add the final user-facing export or share link when the assessment conversation ends.
+
+## Connect MongoDB Atlas for login credentials
+
+In Atlas, create a database user with readWrite on ticket_book, add the backend machine's public IP under Network Access, then open the cluster's Connect > Drivers > Python dialog. Copy the SRV connection string, replace the username and password placeholders locally, and percent-encode special characters in these values. Use the connection string only in the backend terminal.
+
+From the project root in PowerShell:
+
+```powershell
+.\.venv\Scripts\python -m pip install -r requirements.txt
+$secret = Read-Host 'Paste your completed Atlas URI' -AsSecureString
+$env:MONGODB_URI = [System.Net.NetworkCredential]::new('', $secret).Password
+$env:MONGODB_DATABASE = 'ticket_book'
+.\.venv\Scripts\python -m uvicorn backend.app:app
+```
+
+Restart the API if it was already running. Start the frontend normally, register an attendee, then sign out and sign in. In Atlas Data Explorer open ticket_book > credentials. Each record has an email, a random ID and a salted scrypt password hash. Keep the URI out of chat, Git, frontend variables and screenshots.
+
+The SQLite file still holds each attendee's local ID, email, Atlas record reference, bookings, roles and sessions. Keep both databases backed up together. Existing SQLite accounts migrate on their first successful password login with Atlas enabled. Once migrated they require Atlas for subsequent password logins. A new terminal needs its backend environment variables set again.
+
+[MongoDB Atlas driver setup](https://www.mongodb.com/docs/atlas/driver-connection/)
+

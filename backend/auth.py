@@ -1,4 +1,4 @@
-﻿import hashlib
+import hashlib
 import hmac
 import secrets
 import time
@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
+from . import atlas
 from .db import database
 from .passwords import hash_password
 
@@ -22,13 +23,17 @@ class Credentials(BaseModel):
 @router.post("/api/auth/register", status_code=201)
 def register(details: Credentials):
     email = details.email.lower()
+    password_hash = hash_password(details.password)
     with database() as db:
         cursor = db.execute(
             "INSERT INTO users (email, password_hash) VALUES (?, ?) ON CONFLICT(email) DO NOTHING",
-            (email, hash_password(details.password)),
+            (email, "pending" if atlas.enabled() else password_hash),
         )
         if cursor.rowcount == 0:
             raise HTTPException(409, "Email already registered")
+        if atlas.enabled():
+            reference = atlas.store(email, password_hash)
+            db.execute("UPDATE users SET password_hash=? WHERE id=?", (reference, cursor.lastrowid))
         return {"id": cursor.lastrowid, "email": email}
 
 
@@ -42,10 +47,17 @@ def login(details: Credentials):
         user = db.execute("SELECT * FROM users WHERE email=?", (details.email.lower(),)).fetchone()
         if user is None:
             raise HTTPException(401, "Invalid credentials")
-        _, n, r, p, salt, expected = user["password_hash"].split("$")
+        _, n, r, p, salt, expected = atlas.resolve(user["password_hash"]).split("$")
         actual = hashlib.scrypt(details.password.encode(), salt=bytes.fromhex(salt), n=int(n), r=int(r), p=int(p))
         if not hmac.compare_digest(actual.hex(), expected):
             raise HTTPException(401, "Invalid credentials")
+        if atlas.enabled() and not user["password_hash"].startswith("atlas:"):
+            # Claim the local row before copying its hash so concurrent logins migrate it once.
+            claimed = db.execute("UPDATE users SET password_hash=password_hash WHERE id=? AND password_hash=?",
+                                 (user["id"], user["password_hash"]))
+            if claimed.rowcount:
+                reference = atlas.store(user["email"], user["password_hash"])
+                db.execute("UPDATE users SET password_hash=? WHERE id=?", (reference, user["id"]))
         token = secrets.token_urlsafe(32)
         db.execute("INSERT INTO sessions VALUES (?, ?, ?)", (token_digest(token), user["id"], int(time.time()) + 28800))
         return {"access_token": token, "token_type": "bearer"}
@@ -71,3 +83,5 @@ def require_admin(user=Depends(current_user)):
 @router.get("/api/me")
 def identity(user=Depends(current_user)):
     return user
+
+

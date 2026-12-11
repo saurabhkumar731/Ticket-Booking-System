@@ -9,9 +9,10 @@ export default defineConfig({
     channel: process.env.BROWSER_CHANNEL || undefined, viewport: {width:1280,height:850} },
   webServer: [
     {command: process.platform === "win32" ? "..\\.venv\\Scripts\\python -m uvicorn backend.app:app --app-dir .. --port 8018" : "../.venv/bin/python -m uvicorn backend.app:app --app-dir .. --port 8018",
-     url:"http://127.0.0.1:8018/docs",env:{TICKET_DATABASE:process.env.TICKET_E2E_DB}},
+     url:"http://127.0.0.1:8018/docs",env:{MONGODB_URI:"",TICKET_DATABASE:process.env.TICKET_E2E_DB}},
     {command:"npm run dev -- --port 5178 --strictPort",url:"http://127.0.0.1:5178", env:{API_ORIGIN:"http://127.0.0.1:8018"}}
   ]
 });
+
 
 

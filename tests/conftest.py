@@ -26,3 +26,8 @@ def accounts(tmp_path, monkeypatch):
 def event():
     return dict(code="JAZZ", name="Sunday Sessions", venue="Studio 4", category="Concert",
                 starts_at="2099-03-01T19:00:00Z", price_cents=1250, seats=1)
+
+
+@pytest.fixture(autouse=True)
+def isolate_credentials(monkeypatch):
+    monkeypatch.delenv("MONGODB_URI", raising=False)
