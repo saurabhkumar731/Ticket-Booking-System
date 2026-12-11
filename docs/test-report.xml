@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="0.772" timestamp="2026-12-11T16:53:07.804387+05:30" hostname="saurabh_coder"><testcase classname="tests.test_registration" name="test_register_creates_a_persistent_user" time="0.108" /></testsuite></testsuites>
