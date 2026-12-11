@@ -1,4 +1,4 @@
-﻿"""Run explicitly with RUN_ATLAS_TESTS=1 against a fresh, isolated database."""
+"""Run explicitly with RUN_ATLAS_TESTS=1 against a fresh, isolated database."""
 import os
 from uuid import uuid4
 
@@ -15,7 +15,7 @@ def test_atlas_catalog_booking_and_restart(event):
     from backend.atlas import client
 
     connection = client(os.environ["ATLAS_TEST_URI"])
-    db = connection["ticket_book_test_" + uuid4().hex]
+    db = connection["test_" + uuid4().hex]
     try:
         app = make_app(db)
         accounts = []
@@ -37,4 +37,5 @@ def test_atlas_catalog_booking_and_restart(event):
         assert len(restarted.get("/api/events").json()) == 2
     finally:
         connection.drop_database(db.name)
+
 

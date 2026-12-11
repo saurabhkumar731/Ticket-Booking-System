@@ -1,6 +1,6 @@
 ﻿export async function api(path, method = "GET", body) {
   const token = sessionStorage.getItem("token");
-  const response = await fetch("/api" + path, {
+  const response = await fetch((import.meta.env.VITE_API_ORIGIN || "") + "/api" + path, {
     method, headers: { "Content-Type": "application/json", ...(token && { Authorization: "Bearer " + token }) },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
@@ -15,3 +15,4 @@
 
 export const money = cents => new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"}).format(cents/100);
 export const when = time => new Date(time).toLocaleString(undefined, {dateStyle:"medium",timeStyle:"short"});
+

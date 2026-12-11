@@ -1,4 +1,4 @@
-﻿"""Promote an existing registered account from the local machine."""
+"""Promote an existing registered account from the local machine."""
 import argparse
 from .db import database
 
@@ -6,7 +6,16 @@ from .db import database
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("email")
-    email = parser.parse_args().email.lower()
+    parser.add_argument("--atlas", action="store_true", help="Promote in the cloud deployment database")
+    options = parser.parse_args()
+    email = options.email.lower()
+    if options.atlas:
+        from .cloud import db
+        result = db.users.update_one({"email": email}, {"$set": {"admin": True}})
+        if not result.matched_count:
+            parser.exit(1, "Register this account first.\n")
+        print(f"Granted administrator access to {email}")
+        return
     with database() as db:
         user = db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
         if not user:
@@ -17,3 +26,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

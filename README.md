@@ -95,3 +95,13 @@ The SQLite file still holds each attendee's local ID, email, Atlas record refere
 [MongoDB Atlas driver setup](https://www.mongodb.com/docs/atlas/driver-connection/)
 
 
+
+## Render Free deployment
+
+The Render branch uses `backend.cloud:app` and the `ticket_book_render` Atlas database. Users, sessions, events and bookings persist in Atlas. Booking and cancellation run in retryable MongoDB transactions. The original SQLite entry point is available for local assessment use.
+
+For an initial cutover, stop local writes. Run `python -m backend.migrate_atlas` from the project root to inspect counts, then append `--apply` to import. The importer resolves existing credential references, preserves IDs and admin roles, and commits the snapshot atomically. It refuses to overwrite existing records. Local and cloud data are independent after import. Use the cloud app for subsequent writes. Start the cloud API locally with `python -m uvicorn backend.cloud:app`. Promote a registered cloud user with `python -m backend.admin --atlas EMAIL`.
+
+On Render choose New ? Blueprint, connect this repository and select codex/render-atlas. Enter the Atlas URI in the backend secret field. The [Blueprint](render.yaml) defines a free Python API and a React static site. Allow the API service's outbound IP ranges in Atlas. If Render assigns different hostnames, set FRONTEND_ORIGIN on the backend to the actual frontend HTTPS origin and VITE_API_ORIGIN on the site to the actual API HTTPS origin, then rebuild. Keep MONGODB_URI only on the backend.
+
+Check /api/health on the API, then sign in on the site, book a future event and view My bookings. Redeploy the API and confirm the booking and inventory persist. The [Atlas test report](docs/atlas-test-report.xml) includes an isolated live test of event management, the last-seat race, repeat cancellation and reopening the application. To rerun it set RUN_ATLAS_TESTS=1 and ATLAS_TEST_URI to a replica-set URI with permission to create a temporary test database.
