@@ -1,4 +1,4 @@
-﻿# Ticket Book
+# Ticket Book
 
 A full-stack event ticket booking system for the Incubyte assessment. Attendees can register, sign in, search upcoming events, reserve tickets and cancel their own bookings before the start time. Organizers can create, edit and delete events and release more seats.
 
@@ -55,12 +55,13 @@ Cancellation uses the same transaction boundary. The API checks ownership, statu
 cd frontend
 npm.cmd run build
 $env:BROWSER_CHANNEL = 'msedge'
-npm.cmd test
+$env:PLAYWRIGHT_JUNIT_OUTPUT_NAME = "../docs/browser-test-report.xml"
+npm.cmd test -- --reporter=list,junit
 ```
 
 The browser test uses installed Microsoft Edge. Alternatively, install Playwright Chromium with `npx playwright install chromium` and leave BROWSER_CHANNEL unset. The test starts its own API and frontend on ports 8018 and 5178 and uses a temporary SQLite file.
 
-The [backend test report](docs/test-report.xml) records 12 passing cases. The browser journey passed in Edge and captured these screens. The production frontend build also passed.
+The [backend test report](docs/test-report.xml) records 12 passing cases. The [browser test report](docs/browser-test-report.xml) records one passing Edge journey covering registration, admin event creation, booking and cancellation. The journey captured the two screens below. The production frontend build also passed.
 
 ![Upcoming events and ticket selection](docs/events.png)
 ![Confirmed reservation in My bookings](docs/bookings.png)
@@ -71,7 +72,7 @@ OpenAI Codex assisted with the schema, FastAPI routes, React components, tests, 
 
 The browser test caught a real integration issue that the API tests and frontend build missed. The Vite proxy intercepted a frontend module whose name began with the API prefix. Renaming the module let the browser load the app. The concurrency tests likewise use independent requests and database connections so the result depends on the transaction behavior. Review the commit history with `git log --oneline --reverse` and rerun these tests when preparing to discuss the implementation.
 
-The public conversation is preserved in `prompts/`. Add the final user-facing export or share link when the assessment conversation ends.
+The [Codex conversation](prompts/codex-messages.jsonl) contains the original saved user and assistant message records from this assessment thread through the submission-preparation update, including the image attachments. Each line is one JSON record. The earlier Markdown excerpt covers only the first registration step.
 
 ## Connect MongoDB Atlas for login credentials
 
