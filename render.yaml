@@ -1,11 +1,11 @@
-﻿services:
+services:
   - type: web
     name: ticket-book-api-sk731
     runtime: python
     region: singapore
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn backend.cloud:app --host 0.0.0.0 --port $PORT
+    startCommand: uvicorn backend.app:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     envVars:
       - key: MONGODB_URI

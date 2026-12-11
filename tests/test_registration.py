@@ -2,7 +2,7 @@ import sqlite3
 
 from fastapi.testclient import TestClient
 
-from backend.app import app
+from backend.legacy_app import app
 
 
 def test_register_creates_a_persistent_user(tmp_path, monkeypatch):

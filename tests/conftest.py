@@ -1,7 +1,7 @@
-﻿import sqlite3
+import sqlite3
 import pytest
 from fastapi.testclient import TestClient
-from backend.app import app
+from backend.legacy_app import app
 
 
 @pytest.fixture

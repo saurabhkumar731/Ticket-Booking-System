@@ -1,7 +1,7 @@
 from unittest.mock import MagicMock
 
 from fastapi.testclient import TestClient
-from backend.app import app
+from backend.legacy_app import app
 
 
 def test_atlas_stores_hash_and_existing_account_keeps_identity(tmp_path, monkeypatch):

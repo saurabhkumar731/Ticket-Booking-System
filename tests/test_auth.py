@@ -1,5 +1,5 @@
-﻿from fastapi.testclient import TestClient
-from backend.app import app
+from fastapi.testclient import TestClient
+from backend.legacy_app import app
 
 
 def test_login_and_protected_identity(tmp_path, monkeypatch):
