@@ -87,9 +87,10 @@ $env:MONGODB_DATABASE = 'ticket_book'
 .\.venv\Scripts\python -m uvicorn backend.app:app
 ```
 
-Restart the API if it was already running. Start the frontend normally, register an attendee, then sign out and sign in. In Atlas Data Explorer open ticket_book > credentials. Each record has an email, a random ID and a salted scrypt password hash. Keep the URI out of chat, Git, frontend variables and screenshots.
+For repeat local launches, keep MONGODB_URI in atlas-credentials.env in the project root. The backend loads this Git-ignored file automatically. Run the same uvicorn command without any environment-file flag. Restart the API if it was already running. Start the frontend normally, register an attendee, then sign out and sign in. In Atlas Data Explorer open ticket_book > credentials. Each record has an email, a random ID and a salted scrypt password hash. Keep the URI out of chat, Git, frontend variables and screenshots.
 
-The SQLite file still holds each attendee's local ID, email, Atlas record reference, bookings, roles and sessions. Keep both databases backed up together. Existing SQLite accounts migrate on their first successful password login with Atlas enabled. Once migrated they require Atlas for subsequent password logins. A new terminal needs its backend environment variables set again.
+The SQLite file still holds each attendee's local ID, email, Atlas record reference, bookings, roles and sessions. Keep both databases backed up together. Existing SQLite accounts migrate on their first successful password login with Atlas enabled. Once migrated they require Atlas for subsequent password logins. Explicit environment variables take precedence over the local file.
 
 [MongoDB Atlas driver setup](https://www.mongodb.com/docs/atlas/driver-connection/)
+
 
