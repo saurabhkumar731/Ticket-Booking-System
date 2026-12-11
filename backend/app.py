@@ -1,7 +1,7 @@
 ﻿from fastapi import FastAPI
-from . import auth
+from . import auth, bookings, events
 
 app = FastAPI(title="Ticket Book")
 app.include_router(auth.router)
-from . import events
 app.include_router(events.router)
+app.include_router(bookings.router)

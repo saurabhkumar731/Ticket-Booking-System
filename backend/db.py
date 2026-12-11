@@ -17,6 +17,12 @@ def database():
                 name TEXT NOT NULL, venue TEXT NOT NULL, category TEXT NOT NULL,
                 starts_at TEXT NOT NULL, price_cents INTEGER NOT NULL, seats INTEGER NOT NULL CHECK(seats>=0)
             );
+            CREATE TABLE IF NOT EXISTS bookings (
+                id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users,
+                event_id INTEGER NOT NULL REFERENCES events, tickets INTEGER NOT NULL CHECK(tickets>0),
+                total_cents INTEGER NOT NULL, booked_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                status TEXT NOT NULL DEFAULT 'confirmed' CHECK(status IN ('confirmed','cancelled'))
+            );
             CREATE TABLE IF NOT EXISTS admins (user_id INTEGER PRIMARY KEY REFERENCES users);
             CREATE TABLE IF NOT EXISTS sessions (
                 digest TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users, expires INTEGER NOT NULL
@@ -24,4 +30,5 @@ def database():
         """)
         with db:
             yield db
+
 
