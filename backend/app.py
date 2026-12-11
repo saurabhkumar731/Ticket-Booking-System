@@ -1,4 +1,4 @@
-import hashlib
+from .passwords import hash_password
 import os
 import sqlite3
 from contextlib import closing
@@ -16,9 +16,7 @@ class Registration(BaseModel):
 
 @app.post("/api/auth/register", status_code=201)
 def register(details: Registration):
-    salt = os.urandom(16)
-    digest = hashlib.scrypt(details.password.encode(), salt=salt, n=16384, r=8, p=1)
-    password_hash = f"scrypt$16384$8$1${salt.hex()}${digest.hex()}"
+    password_hash = hash_password(details.password)
     email = details.email.lower()
     with closing(sqlite3.connect(os.getenv("TICKET_DATABASE", "tickets.sqlite3"))) as db, db:
         db.execute("""CREATE TABLE IF NOT EXISTS users (
