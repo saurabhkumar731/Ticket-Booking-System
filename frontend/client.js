@@ -1,0 +1,17 @@
+﻿export async function api(path, method = "GET", body) {
+  const token = sessionStorage.getItem("token");
+  const response = await fetch("/api" + path, {
+    method, headers: { "Content-Type": "application/json", ...(token && { Authorization: "Bearer " + token }) },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  if (response.status === 204) return;
+  const result = await response.json();
+  if (!response.ok) {
+    const detail = result.detail;
+    throw new Error(Array.isArray(detail) ? detail.map(e => e.loc.at(-1) + " " + e.msg).join(", ") : detail);
+  }
+  return result;
+}
+
+export const money = cents => new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"}).format(cents/100);
+export const when = time => new Date(time).toLocaleString(undefined, {dateStyle:"medium",timeStyle:"short"});

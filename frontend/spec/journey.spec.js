@@ -1,9 +1,10 @@
-﻿import { test, expect } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
 test("register, manage an event, book tickets and cancel", async ({ page }) => {
   const email = "organizer@example.org";
+  page.on("pageerror", error => console.error(error.message));
   await page.goto("/");
   await page.getByRole("button", {name:"Create account"}).click();
   await page.getByLabel("Email").fill(email);
@@ -11,7 +12,7 @@ test("register, manage an event, book tickets and cancel", async ({ page }) => {
   await page.getByRole("button", {name:"Register"}).click();
   await expect(page.getByRole("heading", {name:"Upcoming events"})).toBeVisible();
   const python = process.platform === "win32" ? "../.venv/Scripts/python.exe" : "../.venv/bin/python";
-  execFileSync(python, ["-m","backend.admin",email], {env:{...process.env, PYTHONPATH:".."}});
+  execFileSync(python, ["-m","backend.admin",email], {env:{...process.env, PYTHONPATH:"..", TICKET_DATABASE:process.env.TICKET_E2E_DB}});
   await page.reload();
   await page.getByRole("button", {name:"Manage events"}).click();
   await page.getByLabel("Event code").fill("LIVE-01");
@@ -33,3 +34,4 @@ test("register, manage an event, book tickets and cancel", async ({ page }) => {
   await page.getByRole("button", {name:"Cancel booking"}).click();
   await expect(page.getByText("cancelled", {exact:true})).toBeVisible();
 });
+

@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "ticket-book",
   "private": true,
   "type": "module",
@@ -19,3 +19,4 @@
     "@playwright/test": "^1.56.1"
   }
 }
+
