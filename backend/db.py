@@ -1,4 +1,4 @@
-﻿import os
+import os
 import sqlite3
 from contextlib import contextmanager, closing
 
@@ -12,6 +12,11 @@ def database():
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS events (
+                id INTEGER PRIMARY KEY, code TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                name TEXT NOT NULL, venue TEXT NOT NULL, category TEXT NOT NULL,
+                starts_at TEXT NOT NULL, price_cents INTEGER NOT NULL, seats INTEGER NOT NULL CHECK(seats>=0)
+            );
             CREATE TABLE IF NOT EXISTS admins (user_id INTEGER PRIMARY KEY REFERENCES users);
             CREATE TABLE IF NOT EXISTS sessions (
                 digest TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users, expires INTEGER NOT NULL
@@ -19,3 +24,4 @@ def database():
         """)
         with db:
             yield db
+
