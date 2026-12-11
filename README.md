@@ -1,10 +1,10 @@
-# Event Ticket Booking System
+﻿# Ticket Book
 
-The first feature registers an attendee through FastAPI and saves the account in a SQLite file. The API returns the new ID and email. Passwords are salted and hashed with scrypt. SQLite enforces uniqueness on the normalized email.
+A full-stack event ticket booking system for the Incubyte assessment. Attendees can register, sign in, search upcoming events, reserve tickets and cancel their own bookings before the start time. Organizers can create, edit and delete events and release more seats.
 
 ## Run locally
 
-From this directory on Windows with Python 3.14 installed, run:
+Tested on Windows with Python 3.14, Node.js 22 and npm 10. From the repository root, start the API in PowerShell.
 
 ```powershell
 python -m venv .venv
@@ -12,22 +12,63 @@ python -m venv .venv
 .\.venv\Scripts\python -m uvicorn backend.app:app
 ```
 
-Open http://127.0.0.1:8000/docs and try POST /api/auth/register with `{"email":"dev@example.com","password":"ticket-example-123"}`. Expect HTTP 201 on success and 409 for an existing account. The default database is tickets.sqlite3 in the working directory. Set TICKET_DATABASE to choose another file.
+In a second terminal start the React and Tailwind frontend.
 
-## Test and discuss
+```powershell
+cd frontend
+npm.cmd ci
+npm.cmd run dev
+```
 
-Run `.\.venv\Scripts\python -m pytest -q --junitxml=docs/test-report.xml`. The registration test sends an HTTP request through FastAPI and opens a separate connection to a temporary database to verify that the account survived the request. Each run gets its own file. See [the test report](docs/test-report.xml).
+Open http://127.0.0.1:5173 and choose **Create account**. To manage events, promote a registered account locally from the repository root, then reload the page.
 
-The red commit got 404 where the test expected 201. The green commit introduced the route and database write. The refactor moved hashing into its own function so future login code can share the password format. The same test passes across that refactor.
+```powershell
+.\.venv\Scripts\python -m backend.admin your-email@example.com
+```
 
-## Upcoming features
+Open **Manage events**, create an event with a future start time, then use **Explore** to book and **My bookings** to cancel. For a separate attendee session, open a private browser window and register a second account. The catalog starts empty. On macOS or Linux use `.venv/bin/python` and `npm` in the commands above.
 
-Login and token authentication come next. Event management, search, bookings, the React and Tailwind interface, and final screenshots are pending.
+## API and storage
 
-For the last-seat test, start two independent requests for one seat. Expect one confirmed booking, one rejection, and zero seats left. Implement a conditional seat decrement and booking insert in the same database transaction.
+Interactive request and response schemas are available at http://127.0.0.1:8000/docs. The Vite development server forwards API requests to port 8000. SQLite writes to `tickets.sqlite3` in the backend process's working directory. Set `TICKET_DATABASE` to choose another path and use that same path for the admin command.
 
-For cancellation, test two requests against the same confirmed booking. Only the transaction that changes the owner's booking from confirmed to cancelled before the event starts may restore seats. Verify the final inventory and booking status.
+| Method | Route | Access |
+| --- | --- | --- |
+| POST | /api/auth/register, /api/auth/login | Public |
+| GET | /api/me, /api/events, /api/events/search, /api/bookings/me | Signed-in user |
+| POST | /api/events/{id}/book, /api/bookings/{id}/cancel | Signed-in user |
+| POST | /api/events, /api/events/{id}/add-seats | Admin |
+| PUT, DELETE | /api/events/{id} | Admin |
+
+Login issues an eight-hour bearer token. Only the token digest is stored in SQLite. The client keeps the token in session storage. SQLite enforces case-insensitive event-code uniqueness. Prices use integer USD cents, including the booking total recorded when tickets are bought. Search price inputs use dollars. Event timestamps require an offset and are stored in UTC. Date filters use inclusive UTC calendar dates. Metadata edits preserve inventory. Deletion is restricted for events with booking history.
+
+## Why the last seat can only sell once
+
+If two requests both read one seat before either writes, both could think they succeeded. Booking starts a SQLite write transaction with `BEGIN IMMEDIATE` before checking availability. The second writer waits. Once the first booking commits, the second reads zero seats and receives HTTP 409. Decreasing seats and saving the booking commit together. An exception rolls both changes back.
+
+Cancellation uses the same transaction boundary. The API checks ownership, status and the start time while holding the write lock. It restores the original ticket count and marks the booking cancelled together. A second cancellation sees the saved status and returns 409. This serializes writers across the database, a deliberate tradeoff for a small local application.
+
+## Tests and screenshots
+
+```powershell
+.\.venv\Scripts\python -m pytest -q --junitxml=docs/test-report.xml
+cd frontend
+npm.cmd run build
+$env:BROWSER_CHANNEL = 'msedge'
+npm.cmd test
+```
+
+The browser test uses installed Microsoft Edge. Alternatively, install Playwright Chromium with `npx playwright install chromium` and leave BROWSER_CHANNEL unset. The test starts its own API and frontend on ports 8018 and 5178 and uses a temporary SQLite file.
+
+The [backend test report](docs/test-report.xml) records 11 passing cases. The browser journey passed in Edge and captured these screens. The production frontend build also passed.
+
+![Upcoming events and ticket selection](docs/events.png)
+![Confirmed reservation in My bookings](docs/bookings.png)
 
 ## My AI Usage
 
-OpenAI Codex read the assessment, wrote and ran the registration test before implementing its route, extracted the hashing function, and prepared the test report and documentation. Each assisted commit credits Codex. The red run exposed a missing endpoint and the green run verified persistence. That evidence covers one successful registration. Duplicate registration and invalid input still need focused tests. The candidate's own reflection can be added after reviewing and running the feature.
+OpenAI Codex assisted with the schema, FastAPI routes, React components, tests, local troubleshooting and documentation. The registration test ran against an empty route before implementation. Later commits added failing authentication, catalog, concurrent booking and browser tests before the corresponding features. Each assisted commit credits Codex.
+
+The browser test caught a real integration issue that the API tests and frontend build missed. The Vite proxy intercepted a frontend module whose name began with the API prefix. Renaming the module let the browser load the app. The concurrency tests likewise use independent requests and database connections so the result depends on the transaction behavior. Review the commit history with `git log --oneline --reverse` and rerun these tests when preparing to discuss the implementation.
+
+The public conversation is preserved in `prompts/`. Add the final user-facing export or share link when the assessment conversation ends.
