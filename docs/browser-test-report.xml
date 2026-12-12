@@ -1,8 +1,12 @@
-<testsuites id="" name="" tests="1" failures="0" skipped="0" errors="0" time="24.267359999999996">
-<testsuite name="journey.spec.js" timestamp="2026-12-12T10:35:44.146Z" hostname="" tests="1" failures="0" skipped="0" time="11.126" errors="0">
-<testcase name="register, manage an event, book tickets and cancel" classname="journey.spec.js" time="11.126">
+<testsuites id="" name="" tests="3" failures="0" skipped="0" errors="0" time="17.843977000000002">
+<testsuite name="journey.spec.js" timestamp="2026-12-12T17:22:35.003Z" hostname="" tests="3" failures="0" skipped="0" time="8.961" errors="0">
+<testcase name="register, manage an event, book tickets and cancel" classname="journey.spec.js" time="7.794">
 <system-err>
 </system-err>
+</testcase>
+<testcase name="auto-advance, hover, drag and navigate the event carousel" classname="journey.spec.js" time="0.68">
+</testcase>
+<testcase name="Explore and the logo restore the homepage without another fetch" classname="journey.spec.js" time="0.487">
 </testcase>
 </testsuite>
 </testsuites>

@@ -121,15 +121,25 @@ def make_app(db):
             query["price_cents"] = prices
         return [output(doc) for doc in db.events.find(query).sort([("starts_at", 1), ("_id", 1)])]
 
+    @app.get("/api/admin/overview", dependencies=[Depends(admin)])
+    def overview():
+        events = list(db.events.find({"starts_at": {"$gt": now()}}).sort("starts_at", 1))
+        totals = db.bookings.aggregate([
+            {"$match": {"status": "confirmed", "event_id": {"$in": [e["_id"] for e in events]}}},
+            {"$group": {"_id": "$event_id", "count": {"$sum": "$tickets"}}},
+        ])
+        reserved = {row["_id"]: row["count"] for row in totals}
+        return [dict(output(e), reserved=reserved.get(e["_id"], 0)) for e in events]
+
     @app.get("/api/discover")
     def discover():
-        public_fields = ["name", "category", "venue", "starts_at", "price_cents", "seats"]
+        public_fields = ["description", "poster_url", "name", "category", "venue", "starts_at", "price_cents", "seats"]
         upcoming = db.events.find({"starts_at": {"$gt": now()}}, public_fields)
         return [output(doc) for doc in upcoming.sort([("starts_at", 1), ("_id", 1)])]
 
     @app.post("/api/events", status_code=201, dependencies=[Depends(admin)])
     def create(event: NewEvent):
-        doc = {"_id": next_id(db, "events"), **event.model_dump(), "code_key": event.code.casefold()}
+        doc = {"_id": next_id(db, "events"), **event.model_dump(exclude_unset=True), "currency": "INR", "code_key": event.code.casefold()}
         try:
             db.events.insert_one(doc)
         except DuplicateKeyError:
@@ -138,7 +148,7 @@ def make_app(db):
 
     @app.put("/api/events/{event_id}", dependencies=[Depends(admin)])
     def update(event_id: int, event: EventDetails):
-        fields = {**event.model_dump(), "code_key": event.code.casefold()}
+        fields = {**event.model_dump(exclude_unset=True), "currency": "INR", "code_key": event.code.casefold()}
         try:
             doc = db.events.find_one_and_update({"_id": event_id}, {"$set": fields}, return_document=True)
         except DuplicateKeyError:
@@ -169,7 +179,7 @@ def make_app(db):
                 require_event(db.events.find_one({"_id": event_id}, session=s))
                 raise HTTPException(409, "Event has started or too few seats are available")
             booking = {"_id": next_id(db, "bookings", s), "user_id": user["id"], "event_id": event_id,
-                       "tickets": order.tickets, "total_cents": order.tickets * event["price_cents"],
+                       "tickets": order.tickets, "currency": "INR", "total_cents": order.tickets * event["price_cents"],
                        "booked_at": now(), "status": "confirmed"}
             db.bookings.insert_one(booking, session=s)
             return output(booking)

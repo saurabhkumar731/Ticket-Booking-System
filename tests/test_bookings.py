@@ -47,6 +47,7 @@ def test_started_event_and_historical_price(accounts, event):
     item = admin.post("/api/events", json={**event, "seats": 5}).json()
     path = f"/api/events/{item['id']}"
     booking = ada.post(path + "/book", json={"tickets": 2}).json()
+    assert booking["currency"] == "INR"
     assert booking["total_cents"] == 2500
     assert admin.put(path, json={**event, "starts_at": "2000-01-01T00:00:00Z", "price_cents": 100}).status_code == 200
     assert ada.get("/api/events").json() == []

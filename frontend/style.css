@@ -966,3 +966,226 @@ body {
     aspect-ratio: 5/3;
   }
 }
+
+.drag-area {
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+  user-select: none;
+}
+.drag-area:active {
+  cursor: grabbing;
+}
+.drag-area button {
+  cursor: pointer;
+}
+.feature:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: -3px;
+}
+.slide-controls {
+  gap: 6px;
+  font-weight: 700;
+}
+.slide-controls button:not([aria-pressed]) {
+  border-radius: 50%;
+  background: white;
+  border: 1px solid #e2dff0;
+  box-shadow: 0 3px 10px #24155012;
+}
+.slide-controls button:not([aria-pressed]):hover {
+  background: var(--purple);
+  color: white;
+}
+.slide-controls button[aria-pressed]:before {
+  transition:
+    width 0.18s,
+    background 0.18s;
+}
+.slide-controls button[aria-pressed]:hover:before {
+  background: var(--purple);
+}
+.ticket-picker,
+.quantity {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.quantity {
+  border: 1px solid #dbd5ed;
+  border-radius: 10px;
+  gap: 0;
+  overflow: hidden;
+}
+.card .quantity button {
+  width: 30px;
+  min-height: 34px;
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+  background: #f3efff;
+  color: #552ccb;
+  font-size: 19px;
+}
+.card .quantity button:hover:not(:disabled) {
+  background: var(--purple);
+  color: white;
+}
+.card .quantity input {
+  appearance: textfield;
+  width: 44px;
+  margin: 0;
+  padding: 0;
+  text-align: center;
+  border: 0;
+  border-radius: 0;
+  min-height: 34px;
+  font-weight: 700;
+}
+.quantity input::-webkit-inner-spin-button,
+.quantity input::-webkit-outer-spin-button {
+  appearance: none;
+}
+.quantity:focus-within {
+  outline: 2px solid var(--purple);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .showcase {
+    transition: transform 0.22s ease-out;
+    animation: reveal 0.28s ease-out;
+  }
+  @keyframes reveal {
+    from {
+      opacity: 0.45;
+      translate: 0 8px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+  .card .poster img {
+    transition: transform 0.35s ease;
+  }
+  .card:hover .poster img {
+    transform: scale(1.045);
+  }
+  .story button svg {
+    transition: transform 0.2s;
+  }
+  .story button:hover svg {
+    transform: translateX(4px);
+  }
+}
+
+header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+#listing {
+  scroll-margin-top: 120px;
+}
+.poster button.inspect,
+.poster button.inspect:hover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  z-index: 1;
+  border-radius: 0;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 24px;
+}
+.chips button {
+  background: white;
+  color: #403b50;
+  border: 1px solid #dedbe9;
+  border-radius: 30px;
+  padding: 8px 14px;
+  font-size: 0.875rem;
+  min-height: 36px;
+}
+.chips button:hover,
+.chips button[aria-pressed="true"] {
+  background: #eeeaff;
+  color: #5026cf;
+  border-color: #7951ec;
+}
+.review {
+  margin: auto;
+  border: 0;
+  padding: 0;
+  border-radius: 24px;
+  width: min(460px, 94vw);
+  max-height: 90dvh;
+  color: #241e36;
+  box-shadow: 0 28px 100px #14063240;
+}
+.review::backdrop {
+  background: #171028aa;
+  backdrop-filter: blur(5px);
+}
+.review > img {
+  width: 100%;
+  height: min(22vh, 190px);
+  object-fit: cover;
+}
+.review form {
+  display: grid;
+  gap: 14px;
+  padding: clamp(16px, 4vw, 28px);
+  overflow-wrap: anywhere;
+}
+.review .tag {
+  justify-self: start;
+}
+.review [role="alert"] {
+  color: #a22640;
+}
+.review .spread {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 22px 0;
+}
+.metrics > div {
+  background: linear-gradient(125deg, #f1edff, #faf9ff);
+  border: 1px solid #e6dffc;
+  border-radius: 16px;
+  padding: clamp(10px, 2vw, 24px);
+  font-size: clamp(12px, 2vw, 16px);
+  color: #584978;
+}
+.metrics strong {
+  display: block;
+  font-size: clamp(22px, 3vw, 34px);
+  color: #4721ab;
+}
+.panel textarea {
+  border: 1px solid #ccc7da;
+  border-radius: 12px;
+  width: 100%;
+  padding: 12px;
+  font: inherit;
+}
+.booking {
+  border-left: 5px solid #6844df;
+}
+.booking .stub {
+  background: #faf9ff;
+}
+.booking:has(.cancelled) {
+  border-left-color: #9c95ad;
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}

@@ -130,7 +130,16 @@ export function Account({ onLogin, notice, run, clear, close }) {
   );
 }
 
-export function Header({ user, tab, select, logout, login, term, setTerm }) {
+export function Header({
+  user,
+  tab,
+  select,
+  logout,
+  login,
+  term,
+  setTerm,
+  goHome,
+}) {
   const pages = [
     ["Explore", Compass],
     ["My bookings", Tickets],
@@ -139,15 +148,7 @@ export function Header({ user, tab, select, logout, login, term, setTerm }) {
   return (
     <header>
       <div className="bar">
-        <button
-          className="home"
-          aria-label="Ticket Book home"
-          onClick={() => {
-            setTerm("");
-            select("Explore");
-            window.scrollTo(0, 0);
-          }}
-        >
+        <button className="home" aria-label="Ticket Book home" onClick={goHome}>
           <Brand />
         </button>
         <form
@@ -190,9 +191,11 @@ export function Header({ user, tab, select, logout, login, term, setTerm }) {
           <button
             key={name}
             aria-current={tab === name ? "page" : undefined}
-            onClick={() =>
-              name === "My bookings" && !user ? login() : select(name)
-            }
+            onClick={() => {
+              if (name === "Explore") return goHome();
+              if (name === "My bookings" && !user) return login();
+              select(name);
+            }}
           >
             <Icon />
             {name}

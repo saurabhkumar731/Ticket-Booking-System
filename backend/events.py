@@ -1,4 +1,5 @@
 from typing import Annotated
+from pydantic import HttpUrl, field_validator
 
 from pydantic import BaseModel, AwareDatetime, Field, StringConstraints
 
@@ -7,6 +8,16 @@ Positive = Annotated[int, Field(strict=True, ge=1, le=1000000)]
 
 
 class EventDetails(BaseModel):
+    description: str | None = Field(None, max_length=1500)
+    poster_url: str | None = None
+
+    @field_validator("poster_url")
+    @classmethod
+    def secure_poster(cls, value):
+        if value and HttpUrl(value).scheme != "https":
+            raise ValueError("Use an HTTPS image link")
+        return value or None
+
     code: Text
     name: Text
     venue: Text

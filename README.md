@@ -1,32 +1,65 @@
-# Event Ticket Book
+# Ticket Book
 
-Organizers publish events. Attendees search for upcoming events, book tickets and manage their reservations.
+Ticket Book lets people discover events, reserve tickets and cancel upcoming bookings. Organizers manage events and track seat availability. Prices are in Indian rupees. The app records reservations without collecting payments.
+
+**React + Vite** serve the website. **FastAPI** handles permissions and booking rules. **MongoDB Atlas** is the only database for local development and Render.
+
+[Run locally](#run-locally) · [Tests](#tests) · [Deploy on Render](#deploy-on-render)
 
 ## How it works
 
-1. **Sign in.** A user registers with an email and password. FastAPI stores a salted password hash in MongoDB Atlas. On login, the browser receives an eight-hour access token.
-2. **Publish an event.** An admin opens **Manage events**, enters a unique event code, name, venue, category, start time, price and seat count, then clicks **Save event**.
-3. **Find an event.** Attendees open **Explore** and filter upcoming events by name, venue, category, date or price.
-4. **Book tickets.** The attendee selects a quantity and clicks **Book tickets**. FastAPI checks that the event has yet to start and enough seats remain. MongoDB saves the booking and reduces availability in one transaction.
-5. **View or cancel.** **My bookings** shows the confirmation and total price at the time of booking. Only the person who booked can cancel before the event starts. Cancellation returns the seats and keeps the record in the booking history.
+### Attendees
+
+1. Open **Explore** without signing in. Drag the featured events carousel, search by event or venue, or choose a category. Quick filters include **Today**, **Tomorrow**, **This weekend** and **Under ₹500**.
+2. Select a poster or **View tickets** to see the event details, price and remaining seats. Register or sign in before booking.
+3. Choose a quantity, check the total in rupees and select **Confirm booking**.
+4. Open **My bookings** to see **Upcoming**, **Completed** and **Cancelled** tickets. To release all seats for an upcoming booking, select **Cancel booking → Confirm cancellation**. Only the person who booked can cancel.
+
+### Organizers
+
+1. [Create an admin account](#4-create-the-first-admin) and open **Manage events → Create event**.
+2. Enter a unique code, name, venue, category, future start time, price and seat count. Add an optional description and HTTPS poster link. Without a poster, the app selects a local photo or generates a graphic to avoid repeating a photo.
+3. Select **Save event**. The event appears in **Explore**. The dashboard shows upcoming events, reserved tickets and remaining seats.
+4. Manage events shows only upcoming events. Past events remain in Atlas for booking history. Edit event details or add seats as needed. Events with booking history cannot be deleted.
+
+### What happens when someone books?
+
+The [React website](frontend/Catalog.jsx) sends the event ID and ticket quantity to [FastAPI](backend/mongo_app.py). The API checks the signed-in user and calculates the total from the stored price. MongoDB saves the booking and subtracts the seats in one transaction. If either step fails, neither change is saved.
 
 | Example | Booking status | Seats available |
 | --- | --- | ---: |
 | Admin publishes an event with 10 seats | — | 10 |
-| Attendee books 2 tickets at $24.50 each | Confirmed for $49.00 | 8 |
+| Attendee books 2 tickets at ₹24.50 each | Confirmed for ₹49.00 | 8 |
 | Attendee cancels | Cancelled | 10 |
 | Attendee tries to cancel again | Rejected | 10 |
-
-### How the app prevents booking errors
-
-The [React frontend](frontend/Catalog.jsx) sends requests to [FastAPI](backend/mongo_app.py). FastAPI checks permissions and applies the booking rules. [MongoDB Atlas](backend/atlas.py) stores users, sessions, events and bookings. React refreshes the current screen after each successful change.
 
 - **Two people want the last seat.** MongoDB checks availability as it subtracts seats. One booking succeeds. The other request receives `409 Conflict` because zero seats remain.
 - **Two requests cancel the same booking.** The status change and seat return succeed or fail together. The second request sees a cancelled booking and receives `409 Conflict`. Seats return exactly once.
 
-![Explore with ticket selection](docs/events.png)
+### What Atlas stores
 
-![Confirmed reservation in My bookings](docs/bookings.png)
+| Collection | Purpose |
+| --- | --- |
+| `users` | Email, salted password hash and admin access |
+| `sessions` | Token hashes and expiry times for eight-hour sessions |
+| `events` | Event details, price in paise and available seats |
+| `bookings` | User and event IDs, quantity, original total, booking time and status |
+| `counters` | Numeric IDs for new records |
+
+## Screenshots
+
+![Explore with four upcoming events](docs/explore.png)
+
+| Screen | Desktop | Mobile |
+| --- | --- | --- |
+| Explore | [Current events](docs/explore.png) | [Current events](docs/explore-mobile.png) |
+| Sign in | [Login](docs/sign-in.png) | [Login](docs/sign-in-mobile.png) |
+| Featured event | [Homepage](docs/homepage.png) | [Homepage](docs/homepage-mobile.png) |
+| Ticket selection | [Event card](docs/events.png) | [Event card](docs/mobile.png) |
+
+[Create an event](docs/manage.png) · [Confirm tickets](docs/confirm-booking.png) · [My bookings](docs/bookings.png) · [Cancel tickets](docs/confirm-cancellation.png)
+
+The Explore screenshots show the local catalogue. The other screens use a temporary test database.
 
 ## Run locally
 
@@ -41,7 +74,7 @@ MONGODB_URI=mongodb+srv://USERNAME:PASSWORD@YOUR-CLUSTER.mongodb.net/
 TICKET_CLOUD_DATABASE=ticket_book_render
 ```
 
-Local and deployed apps share records when they use the same cluster and database name.
+[The backend](backend/atlas.py) loads this file automatically. Keep it out of Git and the React frontend. Local and deployed apps share records when they use the same cluster and database name. For separate development data, set the local database name to `ticket_book_dev` before starting the API.
 
 ### 2. Install dependencies once
 
@@ -83,19 +116,33 @@ $email = Read-Host "Registered email"
 
 Refresh the website and open **Manage events**. Save an event with a future start time. Open a private browser window and register a second account to try booking as an attendee.
 
+### Optional demo events
+
+Run `.\.venv\Scripts\python.exe -m backend.seed` from the project root to add six example events to the configured Atlas database. Use a development database. Running it again skips existing demo codes.
+
 ## Tests
 
-The saved reports show [12 passing backend tests](docs/test-report.xml) and [one passing browser test](docs/browser-test-report.xml). The [concurrency tests](tests/test_bookings.py) check the last seat and repeat cancellation.
+All 19 tests passed in the latest run.
 
-Both suites create and remove temporary MongoDB databases. Use a test connection with those permissions. The browser test below uses Microsoft Edge.
+| Suite | Passed | Report |
+| --- | ---: | --- |
+| FastAPI and MongoDB | 15 | [Backend](docs/test-report.xml) |
+| Playwright in Edge | 3 | [Browser](docs/browser-test-report.xml) |
+| Poster selection | 1 | [Posters](docs/poster-test-report.xml) |
+
+The [Atlas restart test](docs/atlas-test-report.xml) is also included in the 15 backend tests. The [concurrency tests](tests/test_bookings.py) check the last seat and repeat cancellation.
+
+The backend and browser suites create and remove temporary MongoDB databases. Use a test connection with those permissions. The browser tests use Microsoft Edge and cover the booking flow, carousel navigation and returning to Explore without another fetch.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q --junitxml=docs/test-report.xml
+.\.venv\Scripts\python.exe -m pytest tests/test_atlas.py -q --junitxml=docs/atlas-test-report.xml
 cd frontend
+node --test --test-reporter=junit --test-reporter-destination=../docs/poster-test-report.xml posters.test.js
 npm.cmd run build
 $env:BROWSER_CHANNEL = 'msedge'
 $env:PLAYWRIGHT_JUNIT_OUTPUT_NAME = '../docs/browser-test-report.xml'
-npm.cmd test -- --reporter=list,junit
+npm.cmd test -- --timeout=60000 --reporter=list,junit
 ```
 
 ## Deploy on Render
@@ -103,6 +150,8 @@ npm.cmd test -- --reporter=list,junit
 The [Render Blueprint](render.yaml) defines a Python web service and a React static site. In Render, select **New → Blueprint**, connect this repository and select `main`. Enter `MONGODB_URI` as a backend secret and allow the service's outbound IP ranges in Atlas.
 
 Check the hostnames Render assigns. Set `FRONTEND_ORIGIN` on the API to the site's HTTPS origin and `VITE_API_ORIGIN` on the static site to the API's HTTPS origin. Rebuild the frontend after changing its environment. Test a booking, restart the backend and confirm the booking and seat count persist.
+
+Additional photos from Unsplash include [football](https://images.unsplash.com/photo-1574629810360-7efbbe195018) and [cricket](https://images.unsplash.com/photo-1531415074968-036ba1b575da).
 
 ## My AI Usage
 
@@ -112,4 +161,4 @@ The first registration test expected HTTP 201 and received 404 because the route
 
 AI helped me turn edge cases into repeatable tests. One example was a timing issue in the browser. A booking could succeed while **My bookings** still looked empty. The browser test exposed the problem, and refreshing the active view after each write fixed it. That experience showed why I need to check what the user actually sees as well as what the API returns.
 
-The [saved Codex conversation](prompts/codex-messages.jsonl) includes the original messages and attachments through the initial assessment preparation. Later development conversations still need to be added for the final submission.
+The [readable transcript](prompts/conversation.md) and [JSONL export with screenshots](prompts/codex-messages.jsonl) cover this project through the 12 December 2026 documentation refresh request. The export contains user and assistant messages only. Database connection credentials are masked.

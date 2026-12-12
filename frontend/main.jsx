@@ -48,7 +48,7 @@ function App() {
     const [path, update] = {
       Explore: ["/discover", setEvents],
       "My bookings": ["/bookings/me", setBookings],
-      "Manage events": ["/events", setManagedEvents],
+      "Manage events": ["/admin/overview", setManagedEvents],
     }[tab];
     setLoading(true);
     const request = path === "/discover" ? discover() : api(path);
@@ -70,6 +70,16 @@ function App() {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
+  const [homeVisit, setHomeVisit] = useState(0);
+  function goHome() {
+    setTab("Explore");
+    setTerm("");
+    setQuery("");
+    setNotice("");
+    // Reset local category and carousel state while keeping the loaded events.
+    setHomeVisit((value) => value + 1);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
   function closeLogin() {
     openLogin(false);
     setNotice("");
@@ -103,7 +113,7 @@ function App() {
         />
       )}
       <Header
-        {...{ login, term, setTerm }}
+        {...{ login, term, setTerm, goHome }}
         user={user}
         tab={tab}
         select={(name) => {
@@ -120,10 +130,11 @@ function App() {
         )}
         {tab === "Explore" ? (
           <Catalog
+            key={homeVisit}
             {...{
               events,
               query,
-              run,
+              notify: setNotice,
               refresh,
               now,
               loading,
@@ -135,9 +146,12 @@ function App() {
             search={setQuery}
           />
         ) : tab === "My bookings" ? (
-          <Bookings items={bookings} {...{ run, refresh, now, loading }} />
+          <Bookings
+            items={bookings}
+            {...{ notify: setNotice, refresh, now, loading }}
+          />
         ) : (
-          <Manage events={managedEvents} {...{ run, refresh }} />
+          <Manage now={now} events={managedEvents} {...{ run, refresh }} />
         )}
       </main>
     </>
