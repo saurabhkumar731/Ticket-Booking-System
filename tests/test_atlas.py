@@ -1,34 +1,15 @@
-from unittest.mock import MagicMock
-
 from fastapi.testclient import TestClient
-from backend.legacy_app import app
+
+from backend.mongo_app import make_app
 
 
-def test_atlas_stores_hash_and_existing_account_keeps_identity(tmp_path, monkeypatch):
-    from backend import atlas
-    from backend.db import database
-
-    monkeypatch.setenv("TICKET_DATABASE", str(tmp_path / "tickets.sqlite3"))
-    monkeypatch.delenv("MONGODB_URI", raising=False)
-    client = TestClient(app)
-    account = {"email": "member@example.org", "password": "example-password"}
-    original = client.post("/api/auth/register", json=account).json()
-    collection = MagicMock()
-    docs = {}
-    collection.insert_one.side_effect = lambda doc: docs.update({doc["_id"]: doc})
-    collection.find_one.side_effect = lambda key: docs.get(key["_id"])
-    monkeypatch.setenv("MONGODB_URI", "test-uri")
-    monkeypatch.setattr(atlas, "collection", lambda: collection)
-    for email in [account["email"], "new@example.org"]:
-        credentials = {**account, "email": email}
-        if email != account["email"]:
-            assert client.post("/api/auth/register", json=credentials).status_code == 201
-        assert client.post("/api/auth/login", json=credentials).status_code == 200
-        assert client.post("/api/auth/login", json={**credentials, "password": "wrong-password"}).status_code == 401
-        with database() as db:
-            row = db.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
-        assert row["password_hash"].startswith("atlas:")
-        document = docs[row["password_hash"].split(":")[1]]
-        assert document["email"] == email and document["password_hash"].startswith("scrypt$")
-        if email == account["email"]:
-            assert row["id"] == original["id"]
+def test_booking_and_permissions_survive_restart(accounts, event, db):
+    admin, attendee, _ = accounts
+    item = admin.post("/api/events", json=event).json()
+    result = attendee.post(f"/api/events/{item['id']}/book", json={"tickets": 1})
+    assert result.status_code == 201
+    restarted = TestClient(make_app(db))
+    assert restarted.get("/api/me", headers=admin.headers).json()["admin"]
+    assert restarted.get("/api/events", headers=attendee.headers).json()[0]["seats"] == 0
+    bookings = restarted.get("/api/bookings/me", headers=attendee.headers).json()
+    assert bookings[0]["id"] == result.json()["id"]
