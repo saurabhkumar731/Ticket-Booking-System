@@ -1,4 +1,4 @@
-# Ticket Book
+# Event Ticket Book
 
 A full-stack event ticket booking system for the Incubyte assessment. Attendees can register, sign in, search upcoming events, reserve tickets and cancel their own bookings before the start time. Organizers can create, edit and delete events and release more seats.
 
