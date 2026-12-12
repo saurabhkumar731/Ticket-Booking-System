@@ -1,4 +1,4 @@
-﻿import React, {useEffect, useState} from "react";
+import React, {useEffect, useState} from "react";
 import {createRoot} from "react-dom/client";
 import {api} from "./client";
 import {Catalog, Bookings} from "./Catalog";
@@ -14,9 +14,9 @@ function App() {
     setNotice("");
     try { await action(); setNotice(message); } catch(error) {setNotice(error.message);}
   }
-  async function refresh() {
-    if(tab==="My bookings") setBookings(await api("/bookings/me"));
-    else setEvents(await api(tab==="Explore"?"/events/search?"+query:"/events"));
+  const [revision, setRevision] = useState(0);
+  function refresh() {
+    setRevision(value => value + 1);
   }
   useEffect(()=>{if(sessionStorage.getItem("token")) run(async()=>setUser(await api("/me")));},[]);
   useEffect(()=>{
@@ -28,7 +28,7 @@ function App() {
         .catch(error=>{if(active)setNotice(error.message);});
     }
     return ()=>{active=false;};
-  },[user,tab,query]);
+  },[user,tab,query,revision]);
   useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return ()=>clearInterval(timer);},[]);
   return <><header><div className="bar"><b className="brand">Ticket Book<span>.</span></b>
     {user && <nav>{["Explore","My bookings",...(user.admin?["Manage events"]:[])].map(name=>

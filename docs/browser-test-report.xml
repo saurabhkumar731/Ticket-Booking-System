@@ -1,6 +1,6 @@
-<testsuites id="" name="" tests="1" failures="0" skipped="0" errors="0" time="10.567601999999999">
-<testsuite name="journey.spec.js" timestamp="2026-12-11T13:43:28.346Z" hostname="" tests="1" failures="0" skipped="0" time="1.778" errors="0">
-<testcase name="register, manage an event, book tickets and cancel" classname="journey.spec.js" time="1.778">
+<testsuites id="" name="" tests="1" failures="0" skipped="0" errors="0" time="24.267359999999996">
+<testsuite name="journey.spec.js" timestamp="2026-12-12T10:35:44.146Z" hostname="" tests="1" failures="0" skipped="0" time="11.126" errors="0">
+<testcase name="register, manage an event, book tickets and cancel" classname="journey.spec.js" time="11.126">
 <system-err>
 </system-err>
 </testcase>

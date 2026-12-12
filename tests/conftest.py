@@ -3,7 +3,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.atlas import test_connection
+from backend.atlas import connection as test_connection
 from backend.mongo_app import make_app
 
 

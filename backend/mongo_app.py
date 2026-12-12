@@ -1,4 +1,4 @@
-﻿"""FastAPI entry points for the fully persistent Atlas deployment."""
+"""FastAPI entry points for the fully persistent Atlas deployment."""
 import hashlib
 import hmac
 import re
@@ -11,8 +11,7 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from .auth import Credentials, bearer, token_digest
-from .bookings import Order
-from .events import EventDetails, NewEvent, Seats
+from .events import EventDetails, NewEvent, Order, Seats
 from .passwords import hash_password
 
 
