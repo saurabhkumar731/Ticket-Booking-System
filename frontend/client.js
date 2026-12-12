@@ -1,7 +1,11 @@
 ﻿export async function api(path, method = "GET", body) {
-  const token = sessionStorage.getItem("token");
+  const token = path !== "/discover" && sessionStorage.getItem("token");
   const response = await fetch((import.meta.env.VITE_API_ORIGIN || "") + "/api" + path, {
-    method, headers: { "Content-Type": "application/json", ...(token && { Authorization: "Bearer " + token }) },
+    method,
+    headers: {
+      ...(body !== undefined && { "Content-Type": "application/json" }),
+      ...(token && { Authorization: "Bearer " + token }),
+    },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
   if (response.status === 204) return;

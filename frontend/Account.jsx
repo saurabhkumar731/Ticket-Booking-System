@@ -1,16 +1,17 @@
 import React, { useState } from "react";
-import {
-  Ticket,
-  ArrowRight,
-  Mail,
-  LockKeyhole,
-  Eye,
-  EyeOff,
-  Compass,
-  Tickets,
-  CalendarDays,
-  LogOut,
-} from "lucide-react";
+import Ticket from "lucide-react/icons/ticket";
+import ArrowRight from "lucide-react/icons/arrow-right";
+import Mail from "lucide-react/icons/mail";
+import LockKeyhole from "lucide-react/icons/lock-keyhole";
+import Eye from "lucide-react/icons/eye";
+import EyeOff from "lucide-react/icons/eye-off";
+import UserRound from "lucide-react/icons/user-round";
+import Search from "lucide-react/icons/search";
+import X from "lucide-react/icons/x";
+import Tickets from "lucide-react/icons/tickets";
+import Compass from "lucide-react/icons/compass";
+import CalendarDays from "lucide-react/icons/calendar-days";
+import LogOut from "lucide-react/icons/log-out";
 import { api } from "./client";
 
 function Brand() {
@@ -22,7 +23,11 @@ function Brand() {
   );
 }
 
-export function Account({ onLogin, notice, run, clear }) {
+export function Account({ onLogin, notice, run, clear, close }) {
+  const dialog = React.useRef(null);
+  React.useEffect(() => {
+    dialog.current.showModal();
+  }, []);
   const [signup, setSignup] = useState(false);
   const [visible, show] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -40,8 +45,19 @@ export function Account({ onLogin, notice, run, clear }) {
     setBusy(false);
   }
   return (
-    <div className="account">
+    <dialog
+      ref={dialog}
+      aria-label="Ticket Book account"
+      className="login-dialog"
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === dialog.current) close();
+      }}
+    >
       <section className="credentials">
+        <button className="close-login icon" onClick={close} aria-label="Close">
+          <X />
+        </button>
         <Brand />
         <h1>{signup ? "Create an account" : "Welcome back"}</h1>
         <p>
@@ -110,37 +126,79 @@ export function Account({ onLogin, notice, run, clear }) {
           </button>
         </div>
       </section>
-    </div>
+    </dialog>
   );
 }
 
-export function Header({ user, tab, select, logout }) {
+export function Header({ user, tab, select, logout, login, term, setTerm }) {
   const pages = [
     ["Explore", Compass],
     ["My bookings", Tickets],
   ];
-  if (user.admin) pages.push(["Manage events", CalendarDays]);
+  if (user?.admin) pages.push(["Manage events", CalendarDays]);
   return (
     <header>
       <div className="bar">
-        <Brand />
-        <nav>
-          {pages.map(([title, Icon]) => (
-            <button
-              key={title}
-              aria-current={tab === title ? "page" : undefined}
-              onClick={() => select(title)}
-            >
-              <Icon />
-              {title}
-            </button>
-          ))}
-        </nav>
-        <button className="logout" onClick={logout}>
-          <LogOut />
-          Sign out
+        <button
+          className="home"
+          aria-label="Ticket Book home"
+          onClick={() => {
+            setTerm("");
+            select("Explore");
+            window.scrollTo(0, 0);
+          }}
+        >
+          <Brand />
         </button>
+        <form
+          className="lookup"
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            select("Explore");
+            requestAnimationFrame(() =>
+              document.getElementById("listing")?.scrollIntoView(),
+            );
+          }}
+        >
+          <Search />
+          <input
+            type="search"
+            aria-label="Search events and venues"
+            placeholder="Search events, venues and categories"
+            value={term}
+            onChange={(e) => {
+              setTerm(e.target.value);
+              if (tab !== "Explore") select("Explore");
+            }}
+          />
+        </form>
+        {user ? (
+          <button className="logout" onClick={logout}>
+            <LogOut />
+            Sign out
+          </button>
+        ) : (
+          <button className="login" onClick={login}>
+            <UserRound />
+            Login
+          </button>
+        )}
       </div>
+      <nav className="navigation">
+        {pages.map(([name, Icon]) => (
+          <button
+            key={name}
+            aria-current={tab === name ? "page" : undefined}
+            onClick={() =>
+              name === "My bookings" && !user ? login() : select(name)
+            }
+          >
+            <Icon />
+            {name}
+          </button>
+        ))}
+      </nav>
     </header>
   );
 }

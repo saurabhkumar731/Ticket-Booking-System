@@ -121,6 +121,12 @@ def make_app(db):
             query["price_cents"] = prices
         return [output(doc) for doc in db.events.find(query).sort([("starts_at", 1), ("_id", 1)])]
 
+    @app.get("/api/discover")
+    def discover():
+        public_fields = ["name", "category", "venue", "starts_at", "price_cents", "seats"]
+        upcoming = db.events.find({"starts_at": {"$gt": now()}}, public_fields)
+        return [output(doc) for doc in upcoming.sort([("starts_at", 1), ("_id", 1)])]
+
     @app.post("/api/events", status_code=201, dependencies=[Depends(admin)])
     def create(event: NewEvent):
         doc = {"_id": next_id(db, "events"), **event.model_dump(), "code_key": event.code.casefold()}

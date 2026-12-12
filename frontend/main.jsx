@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { cachedEvents, discover } from "./discovery";
 import { api } from "./client";
 import { Catalog, Bookings } from "./Catalog";
 import { Manage } from "./Manage";
@@ -8,10 +9,13 @@ import { Account, Header } from "./Account";
 import "./style.css";
 
 function App() {
+  const [authOpen, openLogin] = useState(false);
+  const [term, setTerm] = useState("");
   const [user, setUser] = useState(null);
   const [tab, setTab] = useState("Explore"),
     [notice, setNotice] = useState("");
-  const [events, setEvents] = useState([]),
+  const [managedEvents, setManagedEvents] = useState([]);
+  const [events, setEvents] = useState(cachedEvents),
     [bookings, setBookings] = useState([]);
   const [query, setQuery] = useState(""),
     [now, setNow] = useState(Date.now());
@@ -24,6 +28,11 @@ function App() {
       setNotice(error.message);
     }
   }
+  useEffect(() => {
+    if (!notice || authOpen) return;
+    const timer = setTimeout(() => setNotice(""), 5000);
+    return () => clearTimeout(timer);
+  }, [notice, authOpen]);
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   function refresh() {
@@ -33,57 +42,68 @@ function App() {
     if (sessionStorage.getItem("token"))
       run(async () => setUser(await api("/me")));
   }, []);
+  // Keep the public list visible during refresh, including while login is restored.
   useEffect(() => {
     let active = true;
-    if (user) {
-      setLoading(true);
-      const personal = tab === "My bookings";
-      api(
-        personal
-          ? "/bookings/me"
-          : tab === "Explore"
-            ? "/events/search?" + query
-            : "/events",
-      )
-        .then((rows) => {
-          if (active) (personal ? setBookings : setEvents)(rows);
-        })
-        .catch((error) => {
-          if (active) setNotice(error.message);
-        })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
-    }
+    const [path, update] = {
+      Explore: ["/discover", setEvents],
+      "My bookings": ["/bookings/me", setBookings],
+      "Manage events": ["/events", setManagedEvents],
+    }[tab];
+    setLoading(true);
+    const request = path === "/discover" ? discover() : api(path);
+    request
+      .then((rows) => {
+        if (active) update(rows);
+      })
+      .catch((error) => {
+        if (active) setNotice(error.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };
-  }, [user, tab, query, revision]);
+  }, [tab, revision]);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  if (!user)
-    return (
-      <Account
-        onLogin={setUser}
-        run={run}
-        notice={notice}
-        clear={() => setNotice("")}
-      />
-    );
+  function closeLogin() {
+    openLogin(false);
+    setNotice("");
+  }
+  function login() {
+    setNotice("");
+    openLogin(true);
+  }
   function logout() {
     sessionStorage.removeItem("token");
     setUser(null);
+    setTerm("");
     setTab("Explore");
     setQuery("");
-    setEvents([]);
+    setManagedEvents([]);
     setBookings([]);
     setNotice("");
   }
   return (
     <>
+      {authOpen && (
+        <Account
+          onLogin={(account) => {
+            setUser(account);
+            closeLogin();
+          }}
+          clear={() => setNotice("")}
+          close={closeLogin}
+          run={run}
+          notice={notice}
+        />
+      )}
       <Header
+        {...{ login, term, setTerm }}
         user={user}
         tab={tab}
         select={(name) => {
@@ -93,20 +113,31 @@ function App() {
         logout={logout}
       />
       <main>
-        {notice && (
+        {notice && !authOpen && (
           <div role="status" className="notice">
             {notice}
           </div>
         )}
         {tab === "Explore" ? (
           <Catalog
-            {...{ events, query, run, refresh, now, loading }}
+            {...{
+              events,
+              query,
+              run,
+              refresh,
+              now,
+              loading,
+              user,
+              login,
+              term,
+              setTerm,
+            }}
             search={setQuery}
           />
         ) : tab === "My bookings" ? (
           <Bookings items={bookings} {...{ run, refresh, now, loading }} />
         ) : (
-          <Manage {...{ events, run, refresh }} />
+          <Manage events={managedEvents} {...{ run, refresh }} />
         )}
       </main>
     </>

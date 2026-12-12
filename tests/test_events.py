@@ -19,3 +19,16 @@
     assert admin.post(path + "/add-seats", json={"seats": 2}).json()["seats"] == 3
     assert admin.delete(path).status_code == 204
     assert member.get(url).json() == [item]
+
+
+def test_public_preview_is_limited_to_upcoming_event_details(accounts, event, app):
+    from fastapi.testclient import TestClient
+
+    admin = accounts[0]
+    admin.post("/api/events", json=event)
+    admin.post("/api/events", json={**event, "code":"OLD", "starts_at":"2000-01-01T00:00:00Z"})
+    visitor = TestClient(app)
+    assert visitor.get("/api/events").status_code == 401
+    preview, = visitor.get("/api/discover").json()
+    assert set(preview) == {"id", "name", "category", "venue", "starts_at", "price_cents", "seats"}
+    assert visitor.post(f"/api/events/{preview['id']}/book", json={"tickets":1}).status_code == 401
