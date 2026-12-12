@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 def test_catalog(accounts, event):
     admin, member, _ = accounts
     url = "/api/events"
@@ -21,12 +22,12 @@ def test_catalog(accounts, event):
     assert member.get(url).json() == [item]
 
 
-def test_public_preview_is_limited_to_upcoming_event_details(accounts, event, app):
+def test_public_preview_is_limited_to_upcoming_event_details(accounts, event, app, db):
     from fastapi.testclient import TestClient
 
     admin = accounts[0]
     admin.post("/api/events", json=event)
-    admin.post("/api/events", json={**event, "code":"OLD", "starts_at":"2000-01-01T00:00:00Z"})
+    db.events.insert_one({"code": "OLD", "starts_at": datetime(2000, 1, 1, tzinfo=UTC)})
     assert {e["code"] for e in admin.get("/api/admin/overview").json()} == {event["code"]}
     visitor = TestClient(app)
     assert visitor.get("/api/events").status_code == 401
@@ -55,3 +56,12 @@ def test_sample_events_do_not_overwrite_existing_inventory(db, app):
     db.events.update_one({}, {"$set": {"seats": 0}})
     assert seed(db) == 0
     assert db.events.count_documents({"seats": 0}) == 1
+
+
+def test_past_date_rejected_on_create_and_edit(accounts, event):
+    admin = accounts[0]
+    past = dict(event, starts_at="2000-01-01T00:00:00Z")
+    assert admin.post("/api/events", json=past).status_code == 422
+    item = admin.post("/api/events", json=event).json()
+    assert admin.put(f"/api/events/{item['id']}", json=past).status_code == 422
+    assert admin.get("/api/events").json() == [item]

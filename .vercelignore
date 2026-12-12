@@ -1,0 +1,12 @@
+atlas-credentials.env
+.env*
+.venv/
+**/node_modules/
+frontend/dist/
+frontend/test-results/
+*.bundle
+docs/
+prompts/
+tests/
+.pytest_cache/
+**/__pycache__/

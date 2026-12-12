@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <testsuites>
-	<testcase name="related events get different posters before filtering" time="0.002579" classname="test"/>
+	<testcase name="related events get different posters before filtering" time="0.003867" classname="test"/>
 	<!-- tests 1 -->
 	<!-- suites 0 -->
 	<!-- pass 1 -->
@@ -8,5 +8,5 @@
 	<!-- cancelled 0 -->
 	<!-- skipped 0 -->
 	<!-- todo 0 -->
-	<!-- duration_ms 167.4665 -->
+	<!-- duration_ms 177.5026 -->
 </testsuites>

@@ -107,7 +107,12 @@ test("register, manage an event, book tickets and cancel", async ({ page }) => {
       }),
     { times: 1 },
   );
+  const request = page.waitForRequest("**/api/events/*/book");
   await page.getByText("Confirm booking").click();
+  expect((await request).postDataJSON()).toEqual({
+    tickets: 2,
+    expected_price_cents: 2450,
+  });
   await expect(review.getByRole("alert")).toContainText("Too few seats");
   await page.getByText("Confirm booking").click();
   await expect(page.getByText("Tickets booked.")).toBeVisible();
@@ -229,4 +234,40 @@ test("Explore and the logo restore the homepage without another fetch", async ({
     await expect(feature).toContainText("Jazz Night");
     expect(requests).toBe(1);
   }
+});
+
+test("local date filters and open dialogs respect the event start", async ({
+  browser,
+}) => {
+  const page = await browser.newPage({ timezoneId: "Asia/Kolkata" });
+  const midnight = new Date("2099-05-01T18:30:00Z");
+  await page.clock.install({ time: midnight });
+  await page.route("**/api/discover", (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 1,
+          name: "Midnight jazz",
+          category: "Jazz",
+          venue: "Delhi",
+          starts_at: "2099-05-01T18:31:00Z",
+          price_cents: 5000,
+          seats: 1,
+        },
+      ],
+    }),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.locator('[name="date_from"]').fill("2099-05-02");
+  await page.getByText("Apply filters").click();
+  await expect(page.locator(".card")).toContainText("Midnight jazz", {
+    timeout: 1500,
+  });
+  await page.getByRole("button", { name: "Details for Midnight jazz" }).click();
+  await page.clock.fastForward(62000);
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: "Event started" }),
+  ).toBeDisabled();
+  await page.close();
 });

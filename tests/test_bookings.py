@@ -1,4 +1,5 @@
-﻿from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
+from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 import pytest
 
@@ -42,16 +43,31 @@ def test_invalid_quantity(accounts, event, count):
     assert ada.get("/api/bookings/me").json() == []
 
 
-def test_started_event_and_historical_price(accounts, event):
+def test_started_event_and_historical_price(accounts, event, db):
     admin, ada, _ = accounts
     item = admin.post("/api/events", json={**event, "seats": 5}).json()
     path = f"/api/events/{item['id']}"
     booking = ada.post(path + "/book", json={"tickets": 2}).json()
     assert booking["currency"] == "INR"
     assert booking["total_cents"] == 2500
-    assert admin.put(path, json={**event, "starts_at": "2000-01-01T00:00:00Z", "price_cents": 100}).status_code == 200
+    assert admin.put(path, json=dict(event, price_cents=100)).status_code == 200
+    # Simulate time passing after an otherwise valid reservation.
+    db.events.update_one({"_id": item["id"]}, {"$set": {"starts_at": datetime(2000, 1, 1, tzinfo=UTC)}})
     assert ada.get("/api/events").json() == []
     assert ada.post(path + "/book", json={"tickets": 1}).status_code == 409
     assert ada.post(f"/api/bookings/{booking['id']}/cancel").status_code == 409
     assert ada.get("/api/bookings/me").json()[0]["total_cents"] == 2500
     assert admin.delete(path).status_code == 409
+
+
+def test_price_change_requires_reconfirmation(accounts, event):
+    admin, attendee, _ = accounts
+    item = admin.post("/api/events", json=event).json()
+    path = f"/api/events/{item['id']}"
+    assert admin.put(path, json=dict(event, price_cents=2000)).status_code == 200
+    order = {"tickets": 1, "expected_price_cents": event["price_cents"]}
+    assert attendee.post(path + "/book", json=order).status_code == 409
+    assert attendee.get("/api/bookings/me").json() == []
+    assert attendee.get("/api/events").json()[0]["seats"] == 1
+    order["expected_price_cents"] = 2000
+    assert attendee.post(path + "/book", json=order).json()["total_cents"] == 2000

@@ -1,7 +1,6 @@
 from typing import Annotated
-from pydantic import HttpUrl, field_validator
 
-from pydantic import BaseModel, AwareDatetime, Field, StringConstraints
+from pydantic import AwareDatetime, BaseModel, Field, FutureDatetime, HttpUrl, StringConstraints, field_validator
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=180)]
 Positive = Annotated[int, Field(strict=True, ge=1, le=1000000)]
@@ -22,8 +21,9 @@ class EventDetails(BaseModel):
     name: Text
     venue: Text
     category: Text
-    starts_at: AwareDatetime
+    starts_at: Annotated[AwareDatetime, FutureDatetime]
     price_cents: int = Field(strict=True, ge=0, le=100000000)
+
 
 class NewEvent(EventDetails):
     seats: int = Field(strict=True, ge=0, le=1000000)
@@ -33,6 +33,6 @@ class Seats(BaseModel):
     seats: Positive
 
 
-
 class Order(BaseModel):
     tickets: Positive
+    expected_price_cents: int | None = Field(None, strict=True, ge=0)

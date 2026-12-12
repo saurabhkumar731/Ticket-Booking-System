@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { api, money, when } from "./client";
+import { api, localInput, money, when } from "./client";
 import CalendarDays from "lucide-react/icons/calendar-days";
 import MapPin from "lucide-react/icons/map-pin";
 import ChevronLeft from "lucide-react/icons/chevron-left";
@@ -362,7 +362,7 @@ export function Catalog({
     const text = item.name + " " + item.category;
     if (pattern && !pattern.test(text)) return false;
     if (!(text + " " + item.venue).toLowerCase().includes(match)) return false;
-    const day = item.starts_at.slice(0, 10);
+    const day = localInput(start).slice(0, 10);
     return (
       (!filters.get("date_from") || day >= filters.get("date_from")) &&
       (!filters.get("date_to") || day <= filters.get("date_to")) &&
@@ -396,7 +396,7 @@ export function Catalog({
           }
           initial={selection.count}
           close={() => select(null)}
-          {...{ user, login, notify, refresh }}
+          {...{ user, login, notify, refresh, now }}
         />
       )}
       {!filtered && (
@@ -522,6 +522,7 @@ export function Catalog({
 function Review({
   item,
   initial,
+  now,
   close,
   user,
   login,
@@ -530,6 +531,7 @@ function Review({
   onSuccess,
   cancel = false,
 }) {
+  const started = Date.parse(item.starts_at) <= now;
   const [count, setCount] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -539,18 +541,19 @@ function Review({
   }, []);
   async function submit(e) {
     e.preventDefault();
+    if (started || busy) return;
     if (!cancel && !user) {
       close();
       login();
       return;
     }
-    if (busy) return;
     setBusy(true);
     try {
       if (cancel) await api("/bookings/" + item.id + "/cancel", "POST");
       else
         await api("/events/" + item.id + "/book", "POST", {
           tickets: Number(count),
+          expected_price_cents: item.price_cents,
         });
       close();
       onSuccess?.();
@@ -621,14 +624,16 @@ function Review({
           >
             {cancel ? "Keep tickets" : "Close"}
           </button>
-          <button disabled={busy || (!cancel && !item.seats)}>
-            {busy
-              ? "Please wait…"
-              : cancel
-                ? "Confirm cancellation"
-                : user
-                  ? "Confirm booking"
-                  : "Login to book"}
+          <button disabled={started || busy || (!cancel && !item.seats)}>
+            {started
+              ? "Event started"
+              : busy
+                ? "Please wait…"
+                : cancel
+                  ? "Confirm cancellation"
+                  : user
+                    ? "Confirm booking"
+                    : "Login to book"}
           </button>
         </div>
       </form>
@@ -661,6 +666,7 @@ export function Bookings({ items, notify, refresh, now, loading }) {
       {selected && (
         <Review
           cancel
+          now={now}
           item={selected}
           close={() => select(null)}
           notify={notify}

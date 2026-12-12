@@ -1,12 +1,14 @@
-<testsuites id="" name="" tests="3" failures="0" skipped="0" errors="0" time="17.843977000000002">
-<testsuite name="journey.spec.js" timestamp="2026-12-12T17:22:35.003Z" hostname="" tests="3" failures="0" skipped="0" time="8.961" errors="0">
-<testcase name="register, manage an event, book tickets and cancel" classname="journey.spec.js" time="7.794">
+<testsuites id="" name="" tests="4" failures="0" skipped="0" errors="0" time="29.897728">
+<testsuite name="journey.spec.js" timestamp="2026-12-12T17:37:08.412Z" hostname="" tests="4" failures="0" skipped="0" time="14.99" errors="0">
+<testcase name="register, manage an event, book tickets and cancel" classname="journey.spec.js" time="11.406">
 <system-err>
 </system-err>
 </testcase>
-<testcase name="auto-advance, hover, drag and navigate the event carousel" classname="journey.spec.js" time="0.68">
+<testcase name="auto-advance, hover, drag and navigate the event carousel" classname="journey.spec.js" time="1.408">
 </testcase>
-<testcase name="Explore and the logo restore the homepage without another fetch" classname="journey.spec.js" time="0.487">
+<testcase name="Explore and the logo restore the homepage without another fetch" classname="journey.spec.js" time="1.048">
+</testcase>
+<testcase name="local date filters and open dialogs respect the event start" classname="journey.spec.js" time="1.128">
 </testcase>
 </testsuite>
 </testsuites>

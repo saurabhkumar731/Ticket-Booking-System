@@ -1,4 +1,4 @@
-﻿export async function api(path, method = "GET", body) {
+export async function api(path, method = "GET", body) {
   const token = path !== "/discover" && sessionStorage.getItem("token");
   const response = await fetch(
     (import.meta.env.VITE_API_ORIGIN || "") + "/api" + path,
@@ -42,3 +42,10 @@ export const when = (time) =>
     dateStyle: "medium",
     timeStyle: "short",
   });
+
+export function localInput(time) {
+  const date = new Date(time);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
+}

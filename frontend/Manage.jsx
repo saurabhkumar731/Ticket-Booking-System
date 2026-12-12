@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { api, when } from "./client";
+import { api, localInput, when } from "./client";
 
 const fields = [
   ["code", "Event code"],
@@ -7,13 +7,6 @@ const fields = [
   ["venue", "Venue"],
   ["category", "Category"],
 ];
-function localInput(time) {
-  const date = new Date(time);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
-    .toISOString()
-    .slice(0, 16);
-}
-
 export function Manage({ events, run, refresh, now }) {
   const [editing, edit] = useState(null);
   const [open, show] = useState(false);
@@ -86,6 +79,7 @@ export function Manage({ events, run, refresh, now }) {
               required
               name="starts_at"
               type="datetime-local"
+              min={localInput(now + 60000)}
               defaultValue={editing && localInput(editing.starts_at)}
             />
           </label>

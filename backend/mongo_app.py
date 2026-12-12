@@ -172,11 +172,16 @@ def make_app(db):
     @app.post("/api/events/{event_id}/book", status_code=201)
     def book(event_id: int, order: Order, user=Depends(current)):
         def reserve(s):
+            criteria = {"_id": event_id, "starts_at": {"$gt": now()}, "seats": {"$gte": order.tickets}}
+            if order.expected_price_cents is not None:
+                criteria["price_cents"] = order.expected_price_cents
             event = db.events.find_one_and_update(
-                {"_id": event_id, "starts_at": {"$gt": now()}, "seats": {"$gte": order.tickets}},
+                criteria,
                 {"$inc": {"seats": -order.tickets}}, session=s)
             if event is None:
-                require_event(db.events.find_one({"_id": event_id}, session=s))
+                current_event = require_event(db.events.find_one({"_id": event_id}, session=s))
+                if order.expected_price_cents is not None and current_event["price_cents"] != order.expected_price_cents:
+                    raise HTTPException(409, "Ticket price changed. Review the new total before confirming.")
                 raise HTTPException(409, "Event has started or too few seats are available")
             booking = {"_id": next_id(db, "bookings", s), "user_id": user["id"], "event_id": event_id,
                        "tickets": order.tickets, "currency": "INR", "total_cents": order.tickets * event["price_cents"],
@@ -188,11 +193,13 @@ def make_app(db):
 
     @app.get("/api/bookings/me")
     def mine(user=Depends(current)):
-        rows = []
-        for booking in db.bookings.find({"user_id": user["id"]}).sort("_id", -1):
-            event = db.events.find_one({"_id": booking["event_id"]})
-            rows.append(output({**booking, **{k: event[k] for k in ("name", "venue", "starts_at")}}))
-        return rows
+        bookings = list(db.bookings.find({"user_id": user["id"]}).sort("_id", -1))
+        if not bookings:
+            return []
+        event_ids = list({booking["event_id"] for booking in bookings})
+        events = db.events.find({"_id": {"$in": event_ids}}, ["name", "venue", "starts_at"])
+        details = {event.pop("_id"): event for event in events}
+        return [output({**booking, **details[booking["event_id"]]}) for booking in bookings]
 
     @app.post("/api/bookings/{booking_id}/cancel")
     def cancel(booking_id: int, user=Depends(current)):

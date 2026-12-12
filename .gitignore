@@ -8,3 +8,5 @@ dist/
 test-results/
 *.bundle
 /atlas-credentials.env
+.vercel/
+.env*

@@ -2,9 +2,9 @@
 
 Ticket Book lets people discover events, reserve tickets and cancel upcoming bookings. Organizers manage events and track seat availability. Prices are in Indian rupees. The app records reservations without collecting payments.
 
-**React + Vite** serve the website. **FastAPI** handles permissions and booking rules. **MongoDB Atlas** is the only database for local development and Render.
+**React + Vite** serve the website. **FastAPI** handles permissions and booking rules. **MongoDB Atlas** is the only database for local development and Vercel.
 
-[Run locally](#run-locally) · [Tests](#tests) · [Deploy on Render](#deploy-on-render)
+[Run locally](#run-locally) · [Tests](#tests) · [Deploy on Vercel](#deploy-on-vercel)
 
 ## How it works
 
@@ -33,6 +33,8 @@ The [React website](frontend/Catalog.jsx) sends the event ID and ticket quantity
 | Attendee cancels | Cancelled | 10 |
 | Attendee tries to cancel again | Rejected | 10 |
 
+- **The price changes during checkout.** The website sends the displayed unit price in paise as `expected_price_cents`. MongoDB checks it when reserving seats. A mismatch returns `409` without taking seats. The user can review the updated price and confirm again. API clients sending only `tickets` use the current stored price.
+- **The event starts during checkout.** The dialog disables confirmation and the API independently checks the start time. Admin create and edit requests require a future date with a time zone. The website filters dates in the browser’s local time. The API search endpoint uses UTC date boundaries.
 - **Two people want the last seat.** MongoDB checks availability as it subtracts seats. One booking succeeds. The other request receives `409 Conflict` because zero seats remain.
 - **Two requests cancel the same booking.** The status change and seat return succeed or fail together. The second request sees a cancelled booking and receives `409 Conflict`. Seats return exactly once.
 
@@ -122,20 +124,22 @@ Run `.\.venv\Scripts\python.exe -m backend.seed` from the project root to add si
 
 ## Tests
 
-All 19 tests passed in the latest run.
+The saved reports cover 23 passing tests. The Vercel entry point was tested separately using a temporary Atlas database.
 
 | Suite | Passed | Report |
 | --- | ---: | --- |
-| FastAPI and MongoDB | 15 | [Backend](docs/test-report.xml) |
-| Playwright in Edge | 3 | [Browser](docs/browser-test-report.xml) |
+| FastAPI and MongoDB | 17 | [Backend](docs/test-report.xml) |
+| Playwright in Edge | 4 | [Browser](docs/browser-test-report.xml) |
+| Vercel API entry point (local) | 1 | [Entry point](docs/vercel-test-report.xml) |
 | Poster selection | 1 | [Posters](docs/poster-test-report.xml) |
 
-The [Atlas restart test](docs/atlas-test-report.xml) is also included in the 15 backend tests. The [concurrency tests](tests/test_bookings.py) check the last seat and repeat cancellation.
+The [Atlas restart test](docs/atlas-test-report.xml) is also included in the 17 backend tests. The [concurrency tests](tests/test_bookings.py) check the last seat and repeat cancellation.
 
 The backend and browser suites create and remove temporary MongoDB databases. Use a test connection with those permissions. The browser tests use Microsoft Edge and cover the booking flow, carousel navigation and returning to Explore without another fetch.
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -q --junitxml=docs/test-report.xml
+.\.venv\Scripts\python.exe -m pytest -q --ignore=tests/test_vercel.py --junitxml=docs/test-report.xml
+.\.venv\Scripts\python.exe -m pytest tests/test_vercel.py -q --junitxml=docs/vercel-test-report.xml
 .\.venv\Scripts\python.exe -m pytest tests/test_atlas.py -q --junitxml=docs/atlas-test-report.xml
 cd frontend
 node --test --test-reporter=junit --test-reporter-destination=../docs/poster-test-report.xml posters.test.js
@@ -145,11 +149,14 @@ $env:PLAYWRIGHT_JUNIT_OUTPUT_NAME = '../docs/browser-test-report.xml'
 npm.cmd test -- --timeout=60000 --reporter=list,junit
 ```
 
-## Deploy on Render
+## Deploy on Vercel
 
-The [Render Blueprint](render.yaml) defines a Python web service and a React static site. In Render, select **New → Blueprint**, connect this repository and select `main`. Enter `MONGODB_URI` as a backend secret and allow the service's outbound IP ranges in Atlas.
+1. Import the GitHub repository into Vercel. Keep the **Root Directory** at the repository root and choose **Other** as the framework preset. Use the settings in [vercel.json](vercel.json).
+2. In **Settings → Environment Variables**, add `MONGODB_URI` as a server-side secret and set `TICKET_CLOUD_DATABASE` to the database name in your local Atlas settings. The existing default `ticket_book_render` is just a database name. Changing it selects a different database. Use separate data for preview deployments.
+3. Configure Atlas network access for the deployment. Check [Vercel outbound connectivity](https://vercel.com/guides/how-to-allowlist-deployment-ip-address) before choosing a plan. Your local IP entry only covers your local connection.
+4. Deploy and open `/api/health` on the deployed domain. Expect `{"status":"ok"}`. Check Explore and sign in to verify your events.
 
-Check the hostnames Render assigns. Set `FRONTEND_ORIGIN` on the API to the site's HTTPS origin and `VITE_API_ORIGIN` on the static site to the API's HTTPS origin. Rebuild the frontend after changing its environment. Test a booking, restart the backend and confirm the booking and seat count persist.
+The build publishes `frontend/dist`. Requests under `/api/` go to [FastAPI](api/index.py) on the same domain. Leave `VITE_API_ORIGIN` unset. Keep Atlas credentials out of the frontend, repository and build logs. Local development still uses the Vite proxy and Uvicorn.
 
 Additional photos from Unsplash include [football](https://images.unsplash.com/photo-1574629810360-7efbbe195018) and [cricket](https://images.unsplash.com/photo-1531415074968-036ba1b575da).
 
@@ -161,4 +168,8 @@ The first registration test expected HTTP 201 and received 404 because the route
 
 AI helped me turn edge cases into repeatable tests. One example was a timing issue in the browser. A booking could succeed while **My bookings** still looked empty. The browser test exposed the problem, and refreshing the active view after each write fixed it. That experience showed why I need to check what the user actually sees as well as what the API returns.
 
-The [readable transcript](prompts/conversation.md) and [JSONL export with screenshots](prompts/codex-messages.jsonl) cover this project through the 12 December 2026 documentation refresh request. The export contains user and assistant messages only. Database connection credentials are masked.
+Codex also helped reproduce and fix three issues with regression tests. A past event could disappear immediately after saving, a price could change during checkout, and early morning events could be excluded by a local date filter. The tests failed before the fixes and passed afterward.
+
+The [readable transcript](prompts/conversation.md) and [message export with screenshots](prompts/codex-messages.jsonl) include this Codex conversation through the December 12 correctness review. The JSONL contains user and assistant messages extracted from the session, with database credentials masked. The Markdown file is a reading copy.
+
+**Attribution note.** Codex assisted with the application, UI and testing changes in `f8e0fdb`, `4da92f0` and `e718f97`. Those commits lack the required co-author trailer. This disclosure does not change their Git metadata.
