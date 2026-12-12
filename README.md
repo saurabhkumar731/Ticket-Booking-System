@@ -1,85 +1,115 @@
 # Event Ticket Book
 
-A full-stack event ticket booking system for the Incubyte assessment. Attendees can register, sign in, search upcoming events, reserve tickets and cancel their own bookings before the start time. Organizers can create, edit and delete events and release more seats.
+Organizers publish events. Attendees search for upcoming events, book tickets and manage their reservations.
+
+## How it works
+
+1. **Sign in.** A user registers with an email and password. FastAPI stores a salted password hash in MongoDB Atlas. On login, the browser receives an eight-hour access token.
+2. **Publish an event.** An admin opens **Manage events**, enters a unique event code, name, venue, category, start time, price and seat count, then clicks **Save event**.
+3. **Find an event.** Attendees open **Explore** and filter upcoming events by name, venue, category, date or price.
+4. **Book tickets.** The attendee selects a quantity and clicks **Book tickets**. FastAPI checks that the event has yet to start and enough seats remain. MongoDB saves the booking and reduces availability in one transaction.
+5. **View or cancel.** **My bookings** shows the confirmation and total price at the time of booking. Only the person who booked can cancel before the event starts. Cancellation returns the seats and keeps the record in the booking history.
+
+| Example | Booking status | Seats available |
+| --- | --- | ---: |
+| Admin publishes an event with 10 seats | — | 10 |
+| Attendee books 2 tickets at $24.50 each | Confirmed for $49.00 | 8 |
+| Attendee cancels | Cancelled | 10 |
+| Attendee tries to cancel again | Rejected | 10 |
+
+### How the app prevents booking errors
+
+The [React frontend](frontend/Catalog.jsx) sends requests to [FastAPI](backend/mongo_app.py). FastAPI checks permissions and applies the booking rules. [MongoDB Atlas](backend/atlas.py) stores users, sessions, events and bookings. React refreshes the current screen after each successful change.
+
+- **Two people want the last seat.** MongoDB checks availability as it subtracts seats. One booking succeeds. The other request receives `409 Conflict` because zero seats remain.
+- **Two requests cancel the same booking.** The status change and seat return succeed or fail together. The second request sees a cancelled booking and receives `409 Conflict`. Seats return exactly once.
+
+![Explore with ticket selection](docs/events.png)
+
+![Confirmed reservation in My bookings](docs/bookings.png)
 
 ## Run locally
 
-Tested on Windows with Python 3.14, Node.js 22 and npm 10. Set MONGODB_URI in the Git-ignored atlas-credentials.env at the project root. The default Atlas database is ticket_book_render. Both local and Render writes affect the same data. From the repository root, start the API in PowerShell.
+Use Python 3.14, Node.js 22, npm 10 and MongoDB Atlas. Run the PowerShell commands from the folder containing `requirements.txt`.
+
+### 1. Connect Atlas
+
+Allow your IP in Atlas and create a database user with read and write access. Save your connection string in the Git-ignored file `atlas-credentials.env` beside `requirements.txt`. [Atlas setup guide](https://www.mongodb.com/docs/atlas/driver-connection/)
+
+```dotenv
+MONGODB_URI=mongodb+srv://USERNAME:PASSWORD@YOUR-CLUSTER.mongodb.net/
+TICKET_CLOUD_DATABASE=ticket_book_render
+```
+
+Local and deployed apps share records when they use the same cluster and database name.
+
+### 2. Install dependencies once
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
-.\.venv\Scripts\python -m uvicorn backend.app:app
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+cd frontend
+npm.cmd ci
+cd ..
 ```
 
-In a second terminal start the React and Tailwind frontend.
+### 3. Start the app
+
+**Terminal 1 — API.** Run from the project root and wait for `Application startup complete`.
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.app:app --reload
+```
+
+**Terminal 2 — website.** Open a second terminal at the project root.
 
 ```powershell
 cd frontend
-npm.cmd ci
 npm.cmd run dev
 ```
 
-Open http://127.0.0.1:5173 and choose **Create account**. To manage events, promote a registered account locally from the repository root, then reload the page.
+Open the **Local** link printed by Vite, usually [Ticket Book on port 5173](http://127.0.0.1:5173). Keep both terminals running. Press **Ctrl+C** in each to stop them. On your next visit, repeat just step 3.
+
+[API documentation](http://127.0.0.1:8000/docs) · [Database health check](http://127.0.0.1:8000/api/health)
+
+### 4. Create the first admin
+
+Register on the website. In a third terminal at the project root, enter the email you registered.
 
 ```powershell
-.\.venv\Scripts\python -m backend.admin your-email@example.com
+$email = Read-Host "Registered email"
+.\.venv\Scripts\python.exe -m backend.admin "$email"
 ```
 
-Open **Manage events**, create an event with a future start time, then use **Explore** to book and **My bookings** to cancel. For a separate attendee session, open a private browser window and register a second account. The catalog starts empty. On macOS or Linux use `.venv/bin/python` and `npm` in the commands above.
+Refresh the website and open **Manage events**. Save an event with a future start time. Open a private browser window and register a second account to try booking as an attendee.
 
-## API and storage
+## Tests
 
-Interactive request and response schemas are available at http://127.0.0.1:8000/docs. The Vite development server forwards API requests to port 8000. The API and admin command use MongoDB Atlas by default.
+The saved reports show [12 passing backend tests](docs/test-report.xml) and [one passing browser test](docs/browser-test-report.xml). The [concurrency tests](tests/test_bookings.py) check the last seat and repeat cancellation.
 
-| Method | Route | Access |
-| --- | --- | --- |
-| POST | /api/auth/register, /api/auth/login | Public |
-| GET | /api/me, /api/events, /api/events/search, /api/bookings/me | Signed-in user |
-| POST | /api/events/{id}/book, /api/bookings/{id}/cancel | Signed-in user |
-| POST | /api/events, /api/events/{id}/add-seats | Admin |
-| PUT, DELETE | /api/events/{id} | Admin |
-
-Login issues an eight-hour bearer token. Only the token digest is stored in Atlas. The client keeps the token in session storage. Atlas enforces case-insensitive event-code uniqueness. Prices use integer USD cents, including the booking total recorded when tickets are bought. Search price inputs use dollars. Event timestamps require an offset and are stored in UTC. Date filters use inclusive UTC calendar dates. Metadata edits preserve inventory. Deletion is restricted for events with booking history.
-
-## Why the last seat can only sell once
-
-MongoDB checks the start time and remaining seats as part of the decrement. The booking insert shares that transaction. If two writers conflict, PyMongo retries the transaction against current availability. The losing request receives HTTP 409. Cancellation checks ownership, status and time, then restores inventory and changes the booking status atomically.
-
-## Tests and screenshots
+Both suites create and remove temporary MongoDB databases. Use a test connection with those permissions. The browser test below uses Microsoft Edge.
 
 ```powershell
-.\.venv\Scripts\python -m pytest -q --junitxml=docs/test-report.xml
+.\.venv\Scripts\python.exe -m pytest -q --junitxml=docs/test-report.xml
 cd frontend
 npm.cmd run build
 $env:BROWSER_CHANNEL = 'msedge'
-$env:PLAYWRIGHT_JUNIT_OUTPUT_NAME = "../docs/browser-test-report.xml"
+$env:PLAYWRIGHT_JUNIT_OUTPUT_NAME = '../docs/browser-test-report.xml'
 npm.cmd test -- --reporter=list,junit
 ```
 
-The browser test uses installed Microsoft Edge. Alternatively, install Playwright Chromium with `npx playwright install chromium` and leave BROWSER_CHANNEL unset. The test starts its own API and frontend on ports 8018 and 5178 and uses a randomly named MongoDB database. Both test suites require permission to create and remove their own temporary databases on the configured cluster.
+## Deploy on Render
 
-The [backend test report](docs/test-report.xml) records 12 passing cases. The [browser test report](docs/browser-test-report.xml) records one passing Edge journey covering registration, admin event creation, booking and cancellation. The journey captured the two screens below. The production frontend build also passed.
+The [Render Blueprint](render.yaml) defines a Python web service and a React static site. In Render, select **New → Blueprint**, connect this repository and select `main`. Enter `MONGODB_URI` as a backend secret and allow the service's outbound IP ranges in Atlas.
 
-![Upcoming events and ticket selection](docs/events.png)
-![Confirmed reservation in My bookings](docs/bookings.png)
+Check the hostnames Render assigns. Set `FRONTEND_ORIGIN` on the API to the site's HTTPS origin and `VITE_API_ORIGIN` on the static site to the API's HTTPS origin. Rebuild the frontend after changing its environment. Test a booking, restart the backend and confirm the booking and seat count persist.
 
 ## My AI Usage
 
-OpenAI Codex assisted with the schema, FastAPI routes, React components, tests, local troubleshooting and documentation. The registration test ran against an empty route before implementation. Later commits added failing authentication, catalog, concurrent booking and browser tests before the corresponding features. Codex also added the optional Atlas credential store and tested the login migration with a simulated collection. Each assisted commit credits Codex.
+I used OpenAI Codex to help write tests, implement the FastAPI routes and React screens, move storage to MongoDB Atlas, troubleshoot local setup and prepare this README.
 
-The browser test caught a real integration issue that the API tests and frontend build missed. The Vite proxy intercepted a frontend module whose name began with the API prefix. Renaming the module let the browser load the app. The concurrency tests likewise use independent requests and database connections so the result depends on the transaction behavior. Review the commit history with `git log --oneline --reverse` and rerun these tests when preparing to discuss the implementation.
+The first registration test expected HTTP 201 and received 404 because the route was missing. After registration passed, password hashing moved into its own function. The Git history preserves those steps. Run `git log --oneline --reverse` to follow the changes.
 
-The [Codex conversation](prompts/codex-messages.jsonl) contains the original saved user and assistant message records from this assessment thread through the submission-preparation update, including the image attachments. Each line is one JSON record. The earlier Markdown excerpt covers only the first registration step.
+AI helped me turn edge cases into repeatable tests. One example was a timing issue in the browser. A booking could succeed while **My bookings** still looked empty. The browser test exposed the problem, and refreshing the active view after each write fixed it. That experience showed why I need to check what the user actually sees as well as what the API returns.
 
-## Atlas configuration
-
-Create a database user with readWrite on ticket_book_render and allow the backend IP in Atlas. Put the completed connection string in MONGODB_URI in atlas-credentials.env locally and in Render's backend secrets. The optional TICKET_CLOUD_DATABASE setting must match across environments. Check /api/health after starting the server.
-
-## Render Free deployment
-
-Render uses `backend.app:app` and the `ticket_book_render` Atlas database. Users, sessions, events and bookings persist in Atlas. Booking and cancellation run in retryable MongoDB transactions.
-
-On Render choose New → Blueprint, connect this repository and select main. Enter the Atlas URI in the backend secret field. The [Blueprint](render.yaml) defines a free Python API and a React static site. Allow the API service's outbound IP ranges in Atlas. If Render assigns different hostnames, set FRONTEND_ORIGIN on the backend to the actual frontend HTTPS origin and VITE_API_ORIGIN on the site to the actual API HTTPS origin, then rebuild. Keep MONGODB_URI only on the backend.
-
-Check /api/health on the API, then sign in on the site, book a future event and view My bookings. Redeploy the API and confirm the booking and inventory persist. The backend suite covers competing requests for the last seat, repeat cancellation and persistence after restarting the application.
+The [saved Codex conversation](prompts/codex-messages.jsonl) includes the original messages and attachments through the initial assessment preparation. Later development conversations still need to be added for the final submission.
